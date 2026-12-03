@@ -199,6 +199,7 @@ export interface OffenderByCRNResponse {
       surname?: string
     }
     dateOfBirth?: string
+    dateOfDeath?: string | null
     mobile?: string
     email?: string
   }
