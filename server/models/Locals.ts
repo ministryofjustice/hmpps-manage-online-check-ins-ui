@@ -36,6 +36,8 @@ export const featureFlags: FeatureFlagDescriptor[] = [
   { key: 'enablePersonHeaderTierV3', type: 'boolean' }, // gitleaks:allow - feature flag name, not a secret
   // On: the eligibility journey asks the ESUP API's eligibility endpoint instead of applying its own rules
   { key: 'useEligibilityEndpoint', type: 'boolean' },
+  // On: check in pages are blocked for someone who has passed away, sending the user back to the case
+  { key: 'blockDeceasedCheckins', type: 'boolean' },
 ]
 
 export type FeatureFlags = Record<string, boolean | string | undefined>

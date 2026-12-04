@@ -10,6 +10,7 @@ export interface PersonalDetails {
   crn: string
   name: Name
   dateOfBirth?: string
+  dateOfDeath?: string | null
   mobile?: string | null
   email?: string | null
   practitioner?: Practitioner
