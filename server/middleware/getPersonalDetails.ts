@@ -86,6 +86,7 @@ function applyHeaderLocals(res: Response, crn: string, details: CachedPersonalDe
   res.locals.headerPersonName = res.locals.case.name
   res.locals.headerCRN = crn
   res.locals.headerDob = res.locals.case.dateOfBirth
+  res.locals.personPhotoSrc = offenderDetails.photoUrl
   res.locals.tierScore = headerDetails?.tierScore || ''
   res.locals.tierDetailsLink = headerDetails?.tierDetailsLink || ''
   // An absent flag means the tier is settled: only an explicit true says the score is provisional.
