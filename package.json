@@ -225,6 +225,7 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
     "@ministryofjustice/hmpps-azure-telemetry": {
       "@opentelemetry/core": "^2.10.0",
       "@opentelemetry/instrumentation-http": "0.222.0"
