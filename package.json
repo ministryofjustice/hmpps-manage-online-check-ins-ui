@@ -30,7 +30,7 @@
     "setup": "npm ci && hmpps-npm-script-run-allowlist"
   },
   "engines": {
-    "node": "^24",
+    "node": "^24.15.0",
     "npm": "^12"
   },
   "nyc": {
@@ -225,6 +225,8 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
+    "node-gyp": "^13.2.0",
     "@ministryofjustice/hmpps-azure-telemetry": {
       "@opentelemetry/core": "^2.10.0",
       "@opentelemetry/instrumentation-http": "0.222.0"
@@ -246,6 +248,7 @@
       "chokidar": "$chokidar"
     },
     "minimatch@>=7.0.0 <11.0.1": "^11.0.9",
-    "glob@>=9.0.0 <14.0.2": "^14.0.6"
+    "glob@>=9.0.0 <14.0.2": "^14.0.6",
+    "domutils": "^4.1.2"
   }
 }
