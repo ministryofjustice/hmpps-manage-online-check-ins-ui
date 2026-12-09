@@ -5,6 +5,9 @@ describe('utils/isValidHost', () => {
   it('returns true for the eSupervision API url', () => {
     expect(isValidHost(config.apis.eSupervisionApi.url)).toBe(true)
   })
+  it('returns true for the offender photo API url', () => {
+    expect(isValidHost(config.apis.offenderPhotoApi.url)).toBe(true)
+  })
   it('returns true for the HMPPS Auth url', () => {
     expect(isValidHost(config.apis.hmppsAuth.url)).toBe(true)
   })

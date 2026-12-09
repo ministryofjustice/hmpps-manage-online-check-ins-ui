@@ -144,14 +144,15 @@ export default class RestClient {
     }
 
     try {
-      const request = superagent[method](`${this.apiUrl()}${path}`)
+      const fullUrl = `${this.apiUrl()}${path}`
+      const request = superagent[method](fullUrl)
         .query(query)
         .agent(this.agent)
         .use(restClientMetricsMiddleware)
         .retry(2, (err, _) => {
           if (retry === false) return false
 
-          if (err) logger.info(`Retry handler found API error with ${err.code} ${err.message}`)
+          if (err) logger.info(`Retry handler API error for ${fullUrl} with ${err.code} ${err.message}`)
 
           if (isTimeoutError(err)) return false
           return undefined

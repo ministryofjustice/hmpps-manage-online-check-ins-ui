@@ -7,6 +7,7 @@ export const isValidHost = (host: string): boolean => {
     config.apis.tokenVerification.url,
     config.apis.probationApi.url,
     config.apis.eSupervisionApi.url,
+    config.apis.offenderPhotoApi.url,
   ].filter(Boolean)
   return validHosts.includes(host)
 }

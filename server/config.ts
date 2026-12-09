@@ -144,6 +144,15 @@ export default {
       },
       agent: new AgentConfig(Number(get('ESUPERVISION_API_TIMEOUT_RESPONSE', 5000))),
     },
+    offenderPhotoApi: {
+      url: get('OFFENDER_PHOTO_API_URL', 'http://localhost:8085', requiredInProduction),
+      healthPath: '/health/ping',
+      timeout: {
+        response: Number(get('OFFENDER_PHOTO_API_TIMEOUT_RESPONSE', 5000)),
+        deadline: Number(get('OFFENDER_PHOTO_API_TIMEOUT_DEADLINE', 5000)),
+      },
+      agent: new AgentConfig(Number(get('OFFENDER_PHOTO_API_TIMEOUT_RESPONSE', 5000))),
+    },
     arnsApi: {
       url: get('ARNS_API_URL', 'http://localhost:8100', requiredInProduction),
       timeout: {

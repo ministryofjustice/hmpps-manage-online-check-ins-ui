@@ -88,6 +88,29 @@ When deployed to an environment with multiple pods we run applications with an i
 a distributed cache of sessions.
 The template app is, by default, configured not to use REDIS when running locally.
 
+### Offender Photo API rollout
+
+The `enablePhotoApi` boolean in the `hmpps-esupervision` Flipt namespace switches where the UI requests the
+presigned upload URL for a new registration. Only an explicit `true` uses the Offender Photo API; `false`, a
+missing flag, or a flag-evaluation error uses the existing eSupervision upload endpoint. Once the Photo API is
+selected, its errors fail the registration attempt without trying the legacy endpoint. The browser still uploads
+directly to S3, and eSupervision still starts and completes registration.
+
+Before enabling the flag in an environment:
+
+- Set `OFFENDER_PHOTO_API_URL` to that environment's Photo API. For local development it defaults to
+  `http://localhost:8085`; the Cypress configuration uses the WireMock instance instead.
+- Grant `ROLE_OFFENDER_PHOTO__RW` to the UI's HMPPS Auth **system client** (`CLIENT_CREDS_CLIENT_ID`) in that
+  environment, retaining its existing eSupervision role. Allow any cached tokens to expire before enabling the flag.
+- Verify the Photo API signs uploads to the same bucket and `setup-{offenderUuid}` key that eSupervision checks
+  when completing registration. The Photo API needs write access, eSupervision needs to be able to verify the
+  object, and the bucket's CORS policy must allow `PUT` from the UI origin with `Content-Type` and
+  `x-amz-checksum-sha256`.
+
+Enable the flag in a non-production environment first and verify that a photo uploads and registration reaches
+confirmation. To roll back, set the flag to `false` and allow the UI's Flipt snapshot to refresh
+(`FLIPT_UPDATE_INTERVAL`, in seconds). No redeploy or photo migration is needed if both paths share storage.
+
 ## Developing against the template project
 
 ### Running the app via docker-compose

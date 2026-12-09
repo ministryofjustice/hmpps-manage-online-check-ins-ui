@@ -1,5 +1,6 @@
 import superagent, { SuperAgentRequest } from 'superagent'
 import { DateTime } from 'luxon'
+import { setTimeout as delay } from 'node:timers/promises'
 import { esupervisionAdditionalQuestions } from '../../server/controllers/mocks/esupervisionAdditionalQuestions'
 import { NdeliusEvent } from '../../server/data/model/personalDetails'
 
@@ -533,8 +534,9 @@ const stubDeleteAssignedQuestionsFromCheckIn = () => {
     },
   })
 }
-const stubFeatureFlags = (flags: Record<string, boolean> = {}): SuperAgentRequest => {
-  return superagent.post('http://localhost:9091/__admin/mappings').send({
+const stubFeatureFlags = async (flags: Record<string, boolean>): Promise<null> => {
+  const adminUrl = 'http://localhost:9091/__admin'
+  const { body } = await superagent.post(`${adminUrl}/mappings`).send({
     priority: 1,
     request: {
       urlPattern: '/flipt/internal/v1/evaluation/snapshot/namespace/hmpps-esupervision',
@@ -563,6 +565,17 @@ const stubFeatureFlags = (flags: Record<string, boolean> = {}): SuperAgentReques
       },
     },
   })
+
+  // Flipt refreshes a cached snapshot. Wait for the UI's next fetch of this specific override.
+  const deadline = Date.now() + 10000
+  const waitForSnapshot = async (): Promise<null> => {
+    const { body: journal } = await superagent.get(`${adminUrl}/requests`).query({ matchingStub: body.id, limit: 1 })
+    if (journal.requests.length > 0) return null
+    if (Date.now() >= deadline) throw new Error('The UI did not fetch the overridden Flipt snapshot')
+    await delay(100)
+    return waitForSnapshot()
+  }
+  return waitForSnapshot()
 }
 
 export default {

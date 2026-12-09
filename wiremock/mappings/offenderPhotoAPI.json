@@ -1,0 +1,63 @@
+{
+  "mappings": [
+    {
+      "request": {
+        "method": "POST",
+        "urlPathPattern": "/v1/offenders/by-uuid/[^/]+/photo/reference/upload-location",
+        "queryParameters": {
+          "content-type": { "equalTo": "image/jpeg" }
+        },
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": {
+              "expression": "$.sha256",
+              "matches": "[A-Za-z0-9+/]{43}="
+            }
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "jsonBody": {
+          "url": "http://localhost:9091/v1/fake-photo-s3-upload",
+          "contentType": "image/jpeg",
+          "duration": "PT5M",
+          "requiredHeaders": {
+            "x-amz-checksum-sha256": "{{jsonPath request.body '$.sha256'}}"
+          }
+        },
+        "headers": { "Content-Type": "application/json;charset=UTF-8" },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "request": {
+        "method": "OPTIONS",
+        "urlPath": "/v1/fake-photo-s3-upload"
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "PUT, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, x-amz-checksum-sha256",
+          "Access-Control-Max-Age": "600"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PUT",
+        "urlPath": "/v1/fake-photo-s3-upload",
+        "headers": {
+          "Content-Type": { "equalTo": "image/jpeg" },
+          "x-amz-checksum-sha256": { "matches": "[A-Za-z0-9+/]{43}=" }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Access-Control-Allow-Origin": "*" }
+      }
+    }
+  ]
+}
