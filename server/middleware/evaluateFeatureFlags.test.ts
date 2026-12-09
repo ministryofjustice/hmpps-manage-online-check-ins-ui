@@ -61,7 +61,9 @@ describe('evaluateFeatureFlags', () => {
       'global',
       expect.anything(),
     )
+    expect(featureFlagService.evaluateBoolean).toHaveBeenCalledWith('enablePhotoApi', 'global', expect.anything())
     expect(res.locals.flags.enableSentenceSelection).toBe(true)
+    expect(res.locals.flags.enablePhotoApi).toBe(true)
     expect(nextSpy).toHaveBeenCalled()
   })
 

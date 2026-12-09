@@ -2,11 +2,13 @@ import { DateTime } from 'luxon'
 import { HmppsAuthClient } from '../data'
 import { Route } from '../@types'
 import ESupervisionClient from '../data/eSupervisionClient'
+import OffenderPhotoClient from '../data/offenderPhotoClient'
 import { OffenderInfo, OffenderSetup, UploadLocationResponse } from '../data/model/esupervision'
 import { ProbationPractitioner } from '../data/model/personalDetails'
 import { eligibilityAnswersFromSelections } from '../utils/eligibilityRules'
 import logger from '../../logger'
 import { toApiSchedule } from '../utils/checkinSchedule'
+import isValidUUID from '../utils/isValidUUID'
 
 export const postCheckInDetails = (
   hmppsAuthClient: HmppsAuthClient,
@@ -71,11 +73,25 @@ export const postCheckInDetails = (
       // entry for this CRN (from a pre-setup 404) is now stale - drop it so getPersonalDetails
       // re-fetches fresh data on the next page (confirmation, manage, etc).
       delete req.session.data?.personalDetails?.[crn]
-      const uploadLocation: UploadLocationResponse = await eSupervisionClient.getProfilePhotoUploadLocation(
-        setup,
-        'image/jpeg',
-        contentSha256,
-      )
+      let uploadLocation: UploadLocationResponse
+      if (res.locals.flags?.enablePhotoApi === true) {
+        if (!isValidUUID(setup.offenderUuid)) {
+          throw new Error('Missing or invalid offender UUID in eSupervision setup response')
+        }
+        const photoLocation = await new OffenderPhotoClient(token).getProfilePhotoUploadLocation(
+          setup.offenderUuid,
+          'image/jpeg',
+          contentSha256,
+        )
+        uploadLocation = {
+          locationInfo: {
+            url: photoLocation.url,
+            requiredHeaders: photoLocation.requiredHeaders,
+          },
+        }
+      } else {
+        uploadLocation = await eSupervisionClient.getProfilePhotoUploadLocation(setup, 'image/jpeg', contentSha256)
+      }
       return { setup, uploadLocation }
     } catch (error) {
       const statusCode = error?.data?.status || 500

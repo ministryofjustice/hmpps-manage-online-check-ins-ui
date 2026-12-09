@@ -1109,39 +1109,90 @@ context('Appointment check-ins', () => {
     uploadAPhoto.checkOnPage()
   })
 
-  it('should be able to show cya and confirm page', () => {
-    passEligibilityCheck()
-    completeFrequencyAndDate()
-    const contactPreferencePage = new ContactPreferencePage()
-    contactPreferencePage.checkOnPage()
-    contactPreferencePage
-      .getCheckInPreferredComs()
-      .find('.govuk-radios__item')
-      .eq(0)
-      .find('.govuk-radios__input')
-      .click()
-    contactPreferencePage.getSubmitBtn().click()
-    confirmContactPreference()
-    const takeAPhotoOptionsPage = new TakeAPhotoOptionsPage()
-    takeAPhotoOptionsPage.checkOnPage()
-    takeAPhotoOptionsPage.getPhotoOptions().find('.govuk-radios__item').eq(0).find('.govuk-radios__input').click()
-    takeAPhotoOptionsPage.getSubmitBtn().click()
-    takeAPhotoOptionsPage.getBackLink().click()
-    takeAPhotoOptionsPage.checkOnPage()
-    takeAPhotoOptionsPage.getPhotoOptions().find('.govuk-radios__item').eq(1).find('.govuk-radios__input').click()
-    takeAPhotoOptionsPage.getSubmitBtn().click()
-    const uploadAPhoto = new UploadAPhotoPage()
-    uploadAPhoto.checkOnPage()
-    uploadAPhoto.uploadPhoto('person.jpg')
-    uploadAPhoto.continueButton().click()
-    const photoRules = new PhotoRulesPage()
-    photoRules.checkOnPage()
-    photoRules.getSubmitBtn().click()
-    const checkYourAnswersPage = new CheckYourAnswersPage()
-    checkYourAnswersPage.checkOnPage()
-    checkYourAnswersPage.getSubmitBtn().click()
-    const checkinConfirmationPage = new CheckinConfirmationPage()
-    checkinConfirmationPage.checkOnPage()
+  describe('photo registration', () => {
+    const wiremockAdmin = 'http://localhost:9091/__admin'
+    const photoUrlPattern = '/v1/offenders/by-uuid/[^/]+/photo/reference/upload-location'
+    const legacyUrlPattern = '/v2/offender_setup/[^/]+/upload_location'
+    const offenderUuid = '3fa85f64-5717-4562-b3fc-2c963f66afa7'
+
+    const setPhotoApiFlag = (enablePhotoApi: boolean) =>
+      cy.task('stubFeatureFlags', {
+        eligibilityFeatureToggle: false,
+        mockAccreditedProgrammeTiersABToggle: false,
+        enablePersonHeaderTierV3: false,
+        enableSentenceSelection: true,
+        useEligibilityEndpoint: false,
+        enablePhotoApi,
+      })
+
+    after(() => {
+      setPhotoApiFlag(false)
+    })
+
+    const flagStates = [false, true]
+    flagStates.forEach(enablePhotoApi => {
+      it(`completes photo registration with enablePhotoApi=${enablePhotoApi}`, () => {
+        passEligibilityCheck()
+        setPhotoApiFlag(enablePhotoApi)
+        completeFrequencyAndDate()
+        const contactPreferencePage = new ContactPreferencePage()
+        contactPreferencePage.checkOnPage()
+        contactPreferencePage.getCheckInPreferredComs().find('input[value="PHONE"]').click()
+        contactPreferencePage.getSubmitBtn().click()
+        confirmContactPreference()
+        const takeAPhotoOptionsPage = new TakeAPhotoOptionsPage()
+        takeAPhotoOptionsPage.checkOnPage()
+        takeAPhotoOptionsPage.getPhotoOptions().find('.govuk-radios__item').eq(1).find('.govuk-radios__input').click()
+        takeAPhotoOptionsPage.getSubmitBtn().click()
+        const uploadAPhoto = new UploadAPhotoPage()
+        uploadAPhoto.checkOnPage()
+        uploadAPhoto.uploadPhoto('person.jpg')
+        uploadAPhoto.continueButton().click()
+        const photoRules = new PhotoRulesPage()
+        photoRules.checkOnPage()
+        photoRules.getSubmitBtn().click()
+        const checkYourAnswersPage = new CheckYourAnswersPage()
+        checkYourAnswersPage.checkOnPage()
+
+        getCheckinUuid().then(setupUuid => {
+          cy.request('DELETE', `${wiremockAdmin}/requests`)
+          checkYourAnswersPage.getSubmitBtn().click()
+          new CheckinConfirmationPage().checkOnPage()
+
+          cy.request('POST', `${wiremockAdmin}/requests/count`, {
+            method: 'POST',
+            urlPathPattern: enablePhotoApi ? legacyUrlPattern : photoUrlPattern,
+          })
+            .its('body.count')
+            .should('eq', 0)
+
+          cy.request('POST', `${wiremockAdmin}/requests/find`, {
+            method: 'POST',
+            urlPath: enablePhotoApi
+              ? `/v1/offenders/by-uuid/${offenderUuid}/photo/reference/upload-location`
+              : `/v2/offender_setup/${setupUuid}/upload_location`,
+          }).then(({ body }) => {
+            expect(body.requests).to.have.length(1)
+            const { sha256 } = JSON.parse(body.requests[0].body)
+            expect(sha256).to.match(/^[A-Za-z0-9+/]{43}=$/)
+            cy.request('POST', `${wiremockAdmin}/requests/count`, {
+              method: 'PUT',
+              urlPath: enablePhotoApi ? '/v1/fake-photo-s3-upload' : '/v2/fake-s3-upload',
+              ...(enablePhotoApi ? { headers: { 'x-amz-checksum-sha256': { equalTo: sha256 } } } : {}),
+            })
+              .its('body.count')
+              .should('eq', 1)
+          })
+
+          cy.request('POST', `${wiremockAdmin}/requests/count`, {
+            method: 'POST',
+            urlPath: `/v2/offender_setup/${setupUuid}/complete`,
+          })
+            .its('body.count')
+            .should('eq', 1)
+        })
+      })
+    })
   })
 
   it('should be able to take a photo and show cya and confirm page', () => {

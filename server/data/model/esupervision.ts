@@ -87,8 +87,8 @@ export interface ESupervisionNote {
 export type ExternalUserId = string
 export interface OffenderSetup {
   uuid: string
-  practitioner: ExternalUserId
-  offender: string
+  practitionerId: ExternalUserId
+  offenderUuid: string
   createdAt: string
 }
 

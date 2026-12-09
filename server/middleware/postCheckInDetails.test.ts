@@ -1,6 +1,7 @@
 import httpMocks from 'node-mocks-http'
 import HmppsAuthClient from '../data/hmppsAuthClient'
 import ESupervisionClient from '../data/eSupervisionClient'
+import OffenderPhotoClient from '../data/offenderPhotoClient'
 import { postCheckInDetails } from './postCheckInDetails'
 import mockAppResponse from '../controllers/mocks/appResponse'
 import { OffenderSetup, UploadLocationResponse } from '../data/model/esupervision'
@@ -13,6 +14,7 @@ jest.mock('../../logger', () => ({
 }))
 
 jest.mock('../data/eSupervisionClient')
+jest.mock('../data/offenderPhotoClient')
 
 jest.mock('../data/hmppsAuthClient', () => {
   return jest.fn().mockImplementation(() => {
@@ -25,9 +27,19 @@ jest.mock('../data/hmppsAuthClient', () => {
 const mockGetProbationPractitioner = jest.spyOn(ESupervisionClient.prototype, 'getProbationPractitioner')
 const mockPostOffenderSetup = jest.spyOn(ESupervisionClient.prototype, 'postOffenderSetup')
 const mockGetProfilePhotoUploadLocation = jest.spyOn(ESupervisionClient.prototype, 'getProfilePhotoUploadLocation')
+const mockPhotoApiGetProfilePhotoUploadLocation = jest.spyOn(
+  OffenderPhotoClient.prototype,
+  'getProfilePhotoUploadLocation',
+)
 
 const crn = 'X000001'
 const id = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
+const setup: OffenderSetup = {
+  uuid: id,
+  offenderUuid: '3fa85f64-5717-4562-b3fc-2c963f66afa7',
+  practitionerId: 'jane.doe',
+  createdAt: '2026-08-01T09:01:00.000Z',
+}
 const hmppsAuthClient = new HmppsAuthClient(null) as jest.Mocked<HmppsAuthClient>
 
 const cachedPersonalDetails = {
@@ -80,8 +92,14 @@ describe('postCheckInDetails', () => {
       unallocated: false,
       username: 'jane.doe',
     })
-    mockPostOffenderSetup.mockResolvedValue({ uuid: id } as OffenderSetup)
+    mockPostOffenderSetup.mockResolvedValue(setup)
     mockGetProfilePhotoUploadLocation.mockResolvedValue({} as UploadLocationResponse)
+    mockPhotoApiGetProfilePhotoUploadLocation.mockResolvedValue({
+      url: 'https://s3.example.test/photo',
+      contentType: 'image/jpeg',
+      duration: 'PT5M',
+      requiredHeaders: { 'x-amz-checksum-sha256': 'YWJjMTIz' },
+    })
   })
 
   it('records the allocated practitioner, not the signed-in user', async () => {
@@ -121,6 +139,54 @@ describe('postCheckInDetails', () => {
     await postCheckInDetails(hmppsAuthClient)(req, res)
 
     expect(req.session.data.personalDetails[crn]).toBeUndefined()
+  })
+
+  it.each([false, undefined])('uses eSupervision for photo upload when enablePhotoApi is %s', async enabled => {
+    res.locals.flags = { enablePhotoApi: enabled }
+    mockGetProfilePhotoUploadLocation.mockResolvedValue({
+      locationInfo: { url: 'https://legacy.example.test/photo' },
+    })
+
+    const result = await postCheckInDetails(hmppsAuthClient)(buildRequest(), res)
+
+    expect(mockGetProfilePhotoUploadLocation).toHaveBeenCalledWith(setup, 'image/jpeg', 'YWJjMTIz')
+    expect(mockPhotoApiGetProfilePhotoUploadLocation).not.toHaveBeenCalled()
+    expect(result.uploadLocation.locationInfo.url).toBe('https://legacy.example.test/photo')
+  })
+
+  it('uses the photo API when enabled and normalizes its upload location for the browser', async () => {
+    res.locals.flags = { enablePhotoApi: true }
+
+    const result = await postCheckInDetails(hmppsAuthClient)(buildRequest(), res)
+
+    expect(mockPhotoApiGetProfilePhotoUploadLocation).toHaveBeenCalledWith(setup.offenderUuid, 'image/jpeg', 'YWJjMTIz')
+    expect(mockGetProfilePhotoUploadLocation).not.toHaveBeenCalled()
+    expect(result.setup.uuid).toBe(id)
+    expect(result.uploadLocation).toEqual({
+      locationInfo: {
+        url: 'https://s3.example.test/photo',
+        requiredHeaders: { 'x-amz-checksum-sha256': 'YWJjMTIz' },
+      },
+    })
+  })
+
+  it('propagates photo API errors without retrying through eSupervision', async () => {
+    res.locals.flags = { enablePhotoApi: true }
+    mockPhotoApiGetProfilePhotoUploadLocation.mockRejectedValue(new Error('photo API failed'))
+
+    await expect(postCheckInDetails(hmppsAuthClient)(buildRequest(), res)).rejects.toThrow('photo API failed')
+
+    expect(mockGetProfilePhotoUploadLocation).not.toHaveBeenCalled()
+  })
+
+  it('rejects setup without an offender UUID rather than signing a URL for the setup UUID', async () => {
+    res.locals.flags = { enablePhotoApi: true }
+    mockPostOffenderSetup.mockResolvedValue({ ...setup, offenderUuid: undefined })
+
+    await expect(postCheckInDetails(hmppsAuthClient)(buildRequest(), res)).rejects.toThrow('offender UUID')
+
+    expect(mockPhotoApiGetProfilePhotoUploadLocation).not.toHaveBeenCalled()
+    expect(mockGetProfilePhotoUploadLocation).not.toHaveBeenCalled()
   })
 
   it('sends the time the setup journey started', async () => {
