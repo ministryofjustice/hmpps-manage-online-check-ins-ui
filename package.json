@@ -30,7 +30,7 @@
     "setup": "npm ci && hmpps-npm-script-run-allowlist"
   },
   "engines": {
-    "node": "^24",
+    "node": "^24.15.0",
     "npm": "^12"
   },
   "nyc": {
@@ -226,6 +226,7 @@
   },
   "overrides": {
     "cross-spawn": "^7.1.2",
+    "node-gyp": "^13.2.0",
     "@ministryofjustice/hmpps-azure-telemetry": {
       "@opentelemetry/core": "^2.10.0",
       "@opentelemetry/instrumentation-http": "0.222.0"
