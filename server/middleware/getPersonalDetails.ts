@@ -62,6 +62,7 @@ async function resolveOffenderDetails(
     details: {
       name: caseDetails.name,
       dateOfBirth: caseDetails.dateOfBirth,
+      dateOfDeath: caseDetails.dateOfDeath,
       mobile: caseDetails.mobile,
       email: caseDetails.email,
       events: caseDetails.events,
@@ -79,6 +80,7 @@ function applyHeaderLocals(res: Response, crn: string, details: CachedPersonalDe
       surname: offenderDetails.details?.name?.surname ?? '',
     },
     dateOfBirth: offenderDetails.details?.dateOfBirth ?? '',
+    dateOfDeath: offenderDetails.details?.dateOfDeath ?? undefined,
     mobileNumber: offenderDetails.details?.mobile ?? '',
     email: offenderDetails.details?.email ?? '',
   }
@@ -125,6 +127,12 @@ export const getPersonalDetails = (
       const personalDetails = await eSupervisionClient.getPersonalDetails(crn)
       if (!personalDetails) return renderError(404)(req, res)
       sentenceEvents = personalDetails.events ?? []
+    }
+
+    // Someone who has passed away cannot use online check ins, so a bookmarked page goes back to the case.
+    if (res.locals.flags?.blockDeceasedCheckins === true && offenderDetails.details?.dateOfDeath) {
+      const mpopBaseUrl = config.managePeopleOnProbation.link.replace(/\/$/, '')
+      return res.redirect(`${mpopBaseUrl}/case/${encodeURIComponent(crn)}`)
     }
 
     applyHeaderLocals(res, crn, { ...details, offenderDetails })

@@ -213,4 +213,30 @@ describe('getPersonalDetails', () => {
       expect(res.locals.headerPersonName).toEqual(offenderDetails.details.name)
     },
   )
+
+  describe('when the person has passed away', () => {
+    const deceasedReq = () => {
+      const req = buildReq()
+      req.session.data.personalDetails[crn].offenderDetails = {
+        details: { ...offenderDetails.details, dateOfDeath: '2026-01-02' },
+      }
+      return req
+    }
+
+    it('redirects to the case when the flag is on', async () => {
+      const res = Object.assign(buildRes({ blockDeceasedCheckins: true }), { redirect: jest.fn() })
+      const next = jest.fn()
+      await getPersonalDetails(hmppsAuthClient, arnsComponents)(deceasedReq(), res, next)
+      expect(res.redirect).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/case/${crn}$`)))
+      expect(next).not.toHaveBeenCalled()
+    })
+
+    it('carries on when the flag is off', async () => {
+      const res = Object.assign(buildRes({ blockDeceasedCheckins: false }), { redirect: jest.fn() })
+      const next = jest.fn()
+      await getPersonalDetails(hmppsAuthClient, arnsComponents)(deceasedReq(), res, next)
+      expect(res.redirect).not.toHaveBeenCalled()
+      expect(next).toHaveBeenCalled()
+    })
+  })
 })
